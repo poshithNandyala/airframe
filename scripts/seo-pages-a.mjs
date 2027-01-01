@@ -127,7 +127,7 @@ export const pagesA = [
         <h2 id="setup">How to set up Airframe in three steps</h2>
 
         <ol class="steps">
-          <li><strong>Download the installer.</strong> The Windows installer is about 121 MB. A portable ZIP is available if you prefer not to install. Both come from the <a href="https://github.com/poshithNandyala/airframe/releases/tag/v1.5.0" target="_blank" rel="noopener">v1.5.0 GitHub release</a>.</li>
+          <li><strong>Download the installer.</strong> The Windows installer is about 121 MB. A portable ZIP is available if you prefer not to install. Both come from the <a href="https://github.com/poshithNandyala/airframe/releases/latest" target="_blank" rel="noopener">latest GitHub release</a>.</li>
           <li><strong>Run it.</strong> No admin rights are required. SmartScreen may warn because the installer is not code-signed yet; choose <em>More info</em> and then <em>Run anyway</em> if you are comfortable with the source.</li>
           <li><strong>Pick YouTube.</strong> The launcher opens the YouTube screen. Sign in if you want your subscriptions and playlists. The window stays on top by default.</li>
         </ol>

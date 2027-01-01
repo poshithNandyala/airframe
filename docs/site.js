@@ -1,33 +1,49 @@
 ﻿'use strict';
 
-/*
- * Single source for the site version and release assets.
- * Update these three values together when a new release ships.
- */
-const AIRFRAME = {
-  version: '1.5.0',
-  installer: 'https://github.com/poshithNandyala/airframe/releases/download/v1.5.0/Airframe-Setup-1.5.0.exe',
-  portable: 'https://github.com/poshithNandyala/airframe/releases/download/v1.5.0/Airframe-1.5.0-win-x64.zip',
-};
-
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 /* --------------------------------------------------------------- downloads */
 
-for (const link of $$('[data-download="installer"]')) {
-  link.href = AIRFRAME.installer;
-  link.setAttribute('download', `Airframe-Setup-${AIRFRAME.version}.exe`);
+// Direct links work even if the GitHub API is unavailable. Only switch to
+// a newer stable release when both Windows packages and checksums are ready.
+async function refreshDownloads() {
+  const current = $('[data-version]')?.textContent.trim();
+  if (!current) return;
+  const repo = 'poshithNandyala/airframe';
+  const response = await fetch(`https://api.github.com/repos/${repo}/releases/latest`);
+  if (!response.ok) return;
+  const release = await response.json();
+  const version = /^v(\d+\.\d+\.\d+)$/.exec(release.tag_name)?.[1];
+  if (!version || release.draft || release.prerelease ||
+      version.localeCompare(current, 'en', { numeric: true }) <= 0) return;
+
+  const files = {
+    installer: `Airframe-Setup-${version}.exe`,
+    portable: `Airframe-${version}-win-x64.zip`,
+  };
+  const assets = {};
+  for (const [kind, name] of Object.entries(files)) {
+    const asset = release.assets.find((item) => item.name === name && item.state === 'uploaded');
+    if (!asset?.size || !/^sha256:[0-9a-f]{64}$/i.test(asset.digest)) return;
+    assets[kind] = asset;
+  }
+
+  for (const link of $$('[data-download]')) {
+    const asset = assets[link.dataset.download];
+    link.href = `https://github.com/${repo}/releases/download/v${version}/${asset.name}`;
+    const size = $('small', link);
+    if (size) size.textContent = `≈ ${Math.round(asset.size / 1e6)} MB`;
+  }
+  for (const row of $$('[data-verify]')) {
+    const hash = assets[row.dataset.verify].digest.slice(7);
+    $('code', row).textContent = hash;
+    $('[data-copy]', row).dataset.copy = hash;
+  }
+  for (const label of $$('[data-version]')) label.textContent = version;
 }
 
-for (const link of $$('[data-download="portable"]')) {
-  link.href = AIRFRAME.portable;
-  link.setAttribute('download', `Airframe-${AIRFRAME.version}-win-x64.zip`);
-}
-
-for (const version of $$('[data-version]')) {
-  version.textContent = AIRFRAME.version;
-}
+refreshDownloads().catch(() => {}); // Keep the direct links if GitHub is unreachable.
 
 for (const link of $$('[data-download]')) {
   link.addEventListener('click', () => {

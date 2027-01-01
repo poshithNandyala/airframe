@@ -12,7 +12,7 @@ share, so you can keep a video going while you code, study, or sit in a meeting.
 
 **[Website](https://poshithnandyala.github.io/airframe/)** ·
 **[Guides](https://poshithnandyala.github.io/airframe/#guides)** ·
-**[⬇ Download Airframe-Setup.exe for Windows](https://github.com/poshithNandyala/airframe/releases/latest)** ·
+**[⬇ Download Airframe 1.5.1 for Windows](https://github.com/poshithNandyala/airframe/releases/download/v1.5.1/Airframe-Setup-1.5.1.exe)** ·
 [Report a bug / ask for a feature](https://github.com/poshithNandyala/airframe/issues)
 
 <img src="docs/launcher.png" alt="Airframe launcher" width="820" />

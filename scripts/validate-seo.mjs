@@ -111,18 +111,30 @@ else {
   }
 }
 
-const siteJs = fs.readFileSync(path.join(root, 'site.js'), 'utf8');
-const siteVersion = siteJs.match(/version:\s*'([^']+)'/)?.[1];
-const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
-if (!siteVersion) issues.push('site.js: no version');
-else if (siteVersion !== pkg.version) {
-  issues.push(`version mismatch: site.js ${siteVersion} vs package.json ${pkg.version}`);
+const { version } = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8'));
+const downloads = `https://github.com/poshithNandyala/airframe/releases/download/v${version}`;
+const expectedUrls = {
+  installer: `${downloads}/Airframe-Setup-${version}.exe`,
+  portable: `${downloads}/Airframe-${version}-win-x64.zip`,
+};
+if (app?.softwareVersion !== version || app?.downloadUrl !== expectedUrls.installer ||
+    app?.installUrl !== expectedUrls.installer) {
+  issues.push('homepage: SoftwareApplication does not match the Windows release');
 }
-if (siteVersion && app?.softwareVersion !== siteVersion) {
-  issues.push(`version mismatch: SoftwareApplication ${app?.softwareVersion} vs site.js ${siteVersion}`);
-}
-if (siteVersion && !homepage.includes(`v${siteVersion}/Airframe-Setup-${siteVersion}.exe`)) {
-  issues.push('homepage: installer URL does not match site version');
+for (const file of [...pages, path.join(root, '404.html')]) {
+  const html = fs.readFileSync(file, 'utf8');
+  const rel = path.relative(root, file);
+  const labels = [...html.matchAll(/<span data-version>([^<]*)<\/span>/g)];
+  if (!labels.length || labels.some((match) => match[1] !== version)) {
+    issues.push(`${rel}: missing or outdated version label`);
+  }
+  const links = [...html.matchAll(/<a\b[^>]*data-download="([^"]+)"[^>]*>/g)];
+  for (const kind of rel === 'index.html' ? ['installer', 'portable'] : ['installer']) {
+    if (!links.some((match) => match[1] === kind)) issues.push(`${rel}: missing ${kind} link`);
+  }
+  for (const [link, kind] of links) {
+    if (!link.includes(`href="${expectedUrls[kind]}"`)) issues.push(`${rel}: bad ${kind} URL`);
+  }
 }
 
 const ogPath = path.join(root, 'og.png');

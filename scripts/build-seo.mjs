@@ -10,11 +10,13 @@ const root = path.resolve(here, '..');
 const docs = path.join(root, 'docs');
 
 const SITE = 'https://poshithnandyala.github.io/airframe';
-const INSTALLER =
-  'https://github.com/poshithNandyala/airframe/releases/download/v1.5.0/Airframe-Setup-1.5.0.exe';
-const PORTABLE =
-  'https://github.com/poshithNandyala/airframe/releases/download/v1.5.0/Airframe-1.5.0-win-x64.zip';
-const DATE = '2026-11-25';
+const { version } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const downloads = `https://github.com/poshithNandyala/airframe/releases/download/v${version}`;
+const INSTALLER = `${downloads}/Airframe-Setup-${version}.exe`;
+const PORTABLE = `${downloads}/Airframe-${version}-win-x64.zip`;
+const PUBLISHED = '2026-11-25';
+const DATE = '2027-01-01';
+const dateLabel = new Date(DATE).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: 'UTC' });
 const OG_ALT =
   'Airframe, a floating always-on-top YouTube player for Windows 10 and 11.';
 
@@ -54,7 +56,7 @@ function nav() {
       <a class="brand" href="../" aria-label="Airframe home">
         <span class="brand-mark"><svg class="icon"><use href="#i-play"/></svg></span>
         <span class="brand-name">Airframe</span>
-        <span class="brand-version">v<span data-version>1.5.0</span></span>
+        <span class="brand-version">v<span data-version>${version}</span></span>
       </a>
 
       <nav class="nav-links" id="nav-links" aria-label="Main">
@@ -62,7 +64,7 @@ function nav() {
         <a href="../#screens">Screens</a>
         <a href="../#shortcuts">Shortcuts</a>
         <a href="../#guides">Guides</a>
-        <a href="../#download">Download</a>
+        <a href="${INSTALLER}" download data-download="installer">Download</a>
         <a href="../#faq">FAQ</a>
       </nav>
 
@@ -102,7 +104,7 @@ function footer() {
           <span class="brand-name">Airframe</span>
         </a>
         <p>A quiet floating screen for YouTube on Windows 10/11.</p>
-        <span class="footer-version">v<span data-version>1.5.0</span> &middot; MIT</span>
+        <span class="footer-version">v<span data-version>${version}</span> &middot; MIT</span>
       </div>
 
       <div>
@@ -110,7 +112,7 @@ function footer() {
         <a href="../#features">Features</a>
         <a href="../#screens">Screens</a>
         <a href="../#shortcuts">Shortcuts</a>
-        <a href="../#download">Download</a>
+        <a href="${INSTALLER}" download data-download="installer">Download</a>
         <a href="../#faq">FAQ</a>
       </div>
 
@@ -134,13 +136,13 @@ function footer() {
       <div>
         <h3>Legal</h3>
         <a href="https://github.com/poshithNandyala/airframe/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
-        <a href="https://github.com/poshithNandyala/airframe/releases/tag/v1.5.0" target="_blank" rel="noopener">Release notes</a>
+        <a href="https://github.com/poshithNandyala/airframe/releases/latest" target="_blank" rel="noopener">Release notes</a>
         <p class="footer-fine">Airframe is an independent project. Not affiliated with YouTube, Google, Amazon, Netflix, Twitch or Microsoft. All product names are trademarks of their respective owners.</p>
       </div>
     </div>
 
     <div class="container footer-bottom">
-      <p>&copy; 2026 Poshith Nandyala. Made for Windows 10 &amp; 11.</p>
+      <p>&copy; ${DATE.slice(0, 4)} Poshith Nandyala. Made for Windows 10 &amp; 11.</p>
       <a href="#top">Back to top <svg class="icon"><use href="#i-arrow"/></svg></a>
     </div>
   </footer>`;
@@ -174,7 +176,7 @@ function renderPage(page) {
         description: page.description,
         image: `${SITE}/og.png`,
         url: canonical,
-        datePublished: `${DATE}T00:00:00+00:00`,
+        datePublished: `${PUBLISHED}T00:00:00+00:00`,
         dateModified: `${DATE}T00:00:00+00:00`,
         inLanguage: 'en',
         articleSection: 'Guides',
@@ -306,7 +308,7 @@ function renderPage(page) {
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="${OG_ALT}" />
-  <meta property="article:published_time" content="${DATE}T00:00:00+00:00" />
+  <meta property="article:published_time" content="${PUBLISHED}T00:00:00+00:00" />
   <meta property="article:modified_time" content="${DATE}T00:00:00+00:00" />
   <meta property="article:author" content="Poshith Nandyala" />
   <meta property="article:section" content="Guides" />
@@ -348,7 +350,7 @@ ${nav()}
           <p class="article-lede">${page.lede}</p>
           <div class="article-meta">
             <span>By <a href="https://github.com/poshithNandyala" rel="author">Poshith Nandyala</a></span>
-            <span>Updated <time datetime="${DATE}">November 25, 2026</time></span>
+            <span>Updated <time datetime="${DATE}">${dateLabel}</time></span>
             <span>${readTime(page.body)} min read</span>
           </div>
         </header>
@@ -390,7 +392,7 @@ ${page.body}
             </a>
             <a class="btn btn-ghost" href="../#download">Installer &amp; portable ZIP</a>
           </div>
-          <p class="article-cta-fine">v1.5.0 &middot; Windows 10/11 x64 &middot; MIT licensed</p>
+          <p class="article-cta-fine">v<span data-version>${version}</span> &middot; Windows 10/11 x64 &middot; MIT licensed</p>
         </aside>
 
         <div class="author-box">
@@ -413,7 +415,7 @@ ${page.body}
 ${footer()}
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="../site.js"></script>
+  <script src="../site.js?v=${version}"></script>
 </body>
 </html>
 `;
@@ -434,7 +436,7 @@ const urls = [
     images: [
       {
         loc: `${SITE}/launcher.png`,
-        title: 'Airframe 1.5.0 launcher with YouTube ready',
+        title: 'Airframe launcher with YouTube ready',
         caption:
           'The Airframe launcher: YouTube is ready, with Prime Video, Netflix and Twitch coming soon.',
       },
@@ -491,7 +493,7 @@ ${urls
   .map(
     (entry) => `  <url>
     <loc>${entry.loc}</loc>
-    <lastmod>2026-11-24</lastmod>
+    <lastmod>${DATE}</lastmod>
   </url>`
   )
   .join('\n')}
@@ -511,7 +513,7 @@ const llms = `# Airframe
 ## Key facts
 
 - Name: Airframe
-- Version: 1.5.0 (released November 22, 2026)
+- Version: ${version} (released ${dateLabel})
 - Platform: Windows 10 and Windows 11, 64-bit
 - Price: free, MIT licensed
 - Source: https://github.com/poshithNandyala/airframe

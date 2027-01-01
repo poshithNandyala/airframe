@@ -138,13 +138,11 @@ The honest target for day 10 is: indexed, appearing for long-tail queries, and a
 
 When a new release ships, update these together:
 
-1. `docs/site.js` - version, installer URL, portable URL.
+1. `package.json` and `package-lock.json` - bump the app version. Keep the versioned Windows filenames on GitHub so the website can identify the latest installer and ZIP.
 2. `docs/index.html` - JSON-LD `softwareVersion`, `dateModified`, `downloadUrl`, `releaseNotes`, checksums, sizes.
-3. `docs/*/index.html` - any hardcoded version mention (the guide CTAs use `data-download`, so most update automatically).
-4. `docs/sitemap.xml` - `lastmod`.
-5. `docs/llms.txt` - version and release date.
-6. `README.md` - download link and website link.
-7. Release notes - link to the website and the relevant guide.
+3. Update the direct download links and version labels in `docs/index.html`, `docs/404.html` and `README.md`. These links work even when the GitHub API is unavailable.
+4. Set the release date in `scripts/build-seo.mjs` and run `node scripts/build-seo.mjs` to regenerate the guides, sitemaps and `docs/llms.txt`.
+5. Release notes - link to the website and the relevant guide.
 
 Run `node scripts/validate-seo.mjs` before every deploy. It checks titles, descriptions, canonicals, JSON-LD, internal links, sitemap coverage and mojibake.
 

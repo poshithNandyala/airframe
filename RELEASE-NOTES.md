@@ -1,3 +1,24 @@
+# Airframe 1.5.1 — release notes
+
+Released January 1, 2027 for Windows 10 and 11 (64-bit).
+
+## What's fixed
+
+- **Retry YouTube after a failed connection.** If loading fails or gets cancelled, the launcher lets you try again without restarting Airframe.
+- **Recover a lost window.** Reopening Airframe brings it back on-screen after a monitor disconnect or a fade to 0% opacity. Click-through stays on if you enabled it.
+- **Cancel a swipe.** Reverse direction before lifting your fingers to stay on the current page.
+- **Keep shortcuts responsive.** Airframe handles a disconnected hotkey helper and limits repeated restart attempts.
+- **Protect private information.** Airframe no longer grants websites clipboard read access or puts other windows' titles into the YouTube page or log.
+- **Keep the portable build small.** Previous installer builds are excluded from the ZIP.
+
+## Download
+
+Choose **`Airframe-Setup-1.5.1.exe`** to install Airframe, or extract **`Airframe-1.5.1-win-x64.zip`** and run `Airframe.exe`. Both use your existing Airframe profile. The Windows binaries are unsigned.
+
+[Airframe website](https://poshithnandyala.github.io/airframe/) · [Keyboard shortcuts](https://poshithnandyala.github.io/airframe/#shortcuts) · [Report a bug](https://github.com/poshithNandyala/airframe/issues)
+
+---
+
 # Airframe 1.5.0 — release notes
 
 Released: 2026-11-22

@@ -5,12 +5,12 @@
 ## Key facts
 
 - Name: Airframe
-- Version: 1.5.0 (released November 22, 2026)
+- Version: 1.5.1 (released January 1, 2027)
 - Platform: Windows 10 and Windows 11, 64-bit
 - Price: free, MIT licensed
 - Source: https://github.com/poshithNandyala/airframe
-- Download: https://github.com/poshithNandyala/airframe/releases/download/v1.5.0/Airframe-Setup-1.5.0.exe
-- Portable ZIP: https://github.com/poshithNandyala/airframe/releases/download/v1.5.0/Airframe-1.5.0-win-x64.zip
+- Download: https://github.com/poshithNandyala/airframe/releases/download/v1.5.1/Airframe-Setup-1.5.1.exe
+- Portable ZIP: https://github.com/poshithNandyala/airframe/releases/download/v1.5.1/Airframe-1.5.1-win-x64.zip
 - Website: https://poshithnandyala.github.io/airframe/
 - Author: Poshith Nandyala (https://github.com/poshithNandyala)
 
