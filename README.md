@@ -145,17 +145,25 @@ it.
 
 ## Build from source
 
-Requires Windows, [Node.js](https://nodejs.org/) 20+ and the .NET Framework 4
+Requires Windows, [Node.js](https://nodejs.org/) 22.12.0+ and the .NET Framework 4
 C# compiler (already on Windows 10/11).
 
 ```powershell
 git clone https://github.com/poshithNandyala/airframe.git
 cd airframe
-npm install
-npm start        # builds the hotkey helper, then runs the app
+npm ci
+npm test           # checks the website and tests the app offline
+npm run smoke      # checks the launcher, hotkey helper and live YouTube page
+npm start          # builds the hotkey helper, then runs the app
 npm run dist       # portable app: dist\Airframe-win32-x64\Airframe.exe
 npm run installer  # installer:    dist-installer\Airframe-Setup-<version>.exe
 ```
+
+The tests use temporary profiles. To check muted playback in click-through mode
+or swipe navigation on YouTube, run `npm run smoke -- --ghost-smoke` or
+`npm run smoke -- --swipe-smoke`. A registration warning with Windows error
+1409 means another app has registered that shortcut. The keyboard hook can
+still handle Airframe's Alt shortcuts.
 
 | Path | What's inside |
 |---|---|

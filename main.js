@@ -29,12 +29,15 @@ const START_URL = 'https://www.youtube.com/';
 // YouTube sign-in that was created by the previous build.
 const PARTITION = 'persist:youtube-overlay';
 const TOP_GRIP = 8;
+const START_OPACITY = 0.93;
 const MIN_OPACITY = 0;
 const OPACITY_STEP = 0.1;
 const MOVE_STEP = 24;
 const SMOKE = process.argv.includes('--smoke');
 const GHOST_SMOKE = process.argv.includes('--ghost-smoke');
 const SWIPE_SMOKE = process.argv.includes('--swipe-smoke');
+const OFFLINE_TEST = !app.isPackaged && process.argv.includes('--test-app');
+const CHECKING = OFFLINE_TEST || SMOKE || GHOST_SMOKE || SWIPE_SMOKE;
 
 // Present ourselves as desktop Chrome. Google blocks sign-in from user agents
 // that advertise Electron, and YouTube behaves better with a normal UA too.
@@ -47,7 +50,12 @@ const CHROME_UA =
 app.setName(APP_NAME);
 // Use a dedicated profile directory so this app's cache and YouTube session
 // never mix with another Chromium app on the machine.
-app.setPath('userData', path.join(app.getPath('appData'), 'Airframe'));
+if (CHECKING) {
+  const profile = app.commandLine.getSwitchValue('user-data-dir');
+  app.setPath('userData', profile || path.join(app.getPath('temp'), 'Airframe-smoke'));
+} else {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Airframe'));
+}
 app.userAgentFallback = CHROME_UA;
 app.setAppUserModelId('com.poshith.airframe');
 
@@ -63,6 +71,7 @@ let blockedRequests = 0;
 const shortcutIssues = [];
 let hotkeyHelper = null;
 let hotkeyHelperReady = false;
+let registrationWarnings = 0;
 let helperRestarts = 0;
 let fallbackRegistered = false;
 let quitting = false;
@@ -72,11 +81,11 @@ let mouseIgnored = false;
 
 const settings = {
   bounds: null,
-  opacity: 0.93, // every launch starts here; Alt+Shift+arrows change it live
+  opacity: START_OPACITY,
   alwaysOnTop: true,
   protected: true,
   ghost: false,
-  muted: false,
+  muted: GHOST_SMOKE || SWIPE_SMOKE,
 };
 
 // ---------------------------------------------------------------------- log
@@ -231,14 +240,15 @@ function normalizeBounds(saved) {
     return fallback;
   }
 
-  // Deliberately no screen clamp: the window may be moved partly or fully past
-  // a display edge. Alt+Shift+D recenters it if it ends up fully off-screen.
-  return {
+  const bounds = {
     x: Math.max(-100000, Math.min(100000, Math.round(saved.x))),
     y: Math.max(-100000, Math.min(100000, Math.round(saved.y))),
     width: Math.max(420, Math.round(saved.width)),
     height: Math.max(360, Math.round(saved.height)),
   };
+  // A saved position on a disconnected monitor must not hide the launcher.
+  // Moving past a screen edge during the session is still allowed.
+  return visibleOnAnyDisplay(bounds) ? bounds : fallback;
 }
 
 function snapshot() {
@@ -354,7 +364,7 @@ function applyMouseMode(force = false) {
 }
 
 function sendHotkeyCommand(command) {
-  if (!hotkeyHelper || hotkeyHelper.killed) return;
+  if (!hotkeyHelper || hotkeyHelper.killed || !hotkeyHelper.stdin.writable) return;
   try {
     hotkeyHelper.stdin.write(command + '\n');
   } catch (_) {}
@@ -607,10 +617,8 @@ function tickMove() {
   if (moveDirections.has('right')) dx += 1;
   if (moveDirections.has('up')) dy -= 1;
   if (moveDirections.has('down')) dy += 1;
-  if (!dx && !dy) {
-    stopMoveTimer();
-    return;
-  }
+  // Opposite arrows cancel only until one of them is released.
+  if (!dx && !dy) return;
 
   const length = Math.hypot(dx, dy);
   dx /= length;
@@ -750,7 +758,7 @@ function toggleVisibility() {
   if (!win || win.isDestroyed()) return;
   if (win.isMinimized()) {
     win.restore();
-    if (settings.ghost) {
+    if (mouseIgnored) {
       win.showInactive();
     } else {
       win.show();
@@ -763,7 +771,7 @@ function toggleVisibility() {
   if (win.isVisible()) {
     win.hide();
     console.log('[airframe] window hidden');
-  } else if (settings.ghost) {
+  } else if (mouseIgnored) {
     win.showInactive();
     console.log('[airframe] window shown (inactive / click-through)');
   } else {
@@ -772,6 +780,19 @@ function toggleVisibility() {
     console.log('[airframe] window shown');
   }
   refresh();
+}
+
+function restoreWindow() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  if (settings.opacity === 0) setWindowOpacity(START_OPACITY);
+  if (!visibleOnAnyDisplay(win.getBounds())) cycleDisplay();
+  if (mouseIgnored) {
+    win.showInactive();
+  } else {
+    win.show();
+    win.focus();
+  }
 }
 
 function toggleFullscreen() {
@@ -927,14 +948,26 @@ function createWindow() {
     win.setIgnoreMouseEvents(false);
   } catch (_) {}
 
-  win.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  win.loadFile(path.join(__dirname, 'ui', 'index.html')).catch((err) => {
+    console.error('[airframe] launcher failed to load:', err);
+    app.exit(1);
+  });
 
   win.webContents.on('did-finish-load', () => {
     uiReady = true;
     broadcast();
     sendUi('airframe:mode', mode);
     notifyHotkeyIssues();
-    if (SMOKE || GHOST_SMOKE || SWIPE_SMOKE) runSmoke();
+    if (OFFLINE_TEST) {
+      require('./scripts/test-app')({ win, session: session.fromPartition(PARTITION), ensureView })
+        .then(() => app.exit(0))
+        .catch((err) => {
+          console.error('[test]', err);
+          app.exit(1);
+        });
+    } else if (CHECKING) {
+      runSmoke();
+    }
   });
 
   win.on('resize', () => {
@@ -972,7 +1005,7 @@ function createWindow() {
   });
 
   win.once('ready-to-show', () => {
-    if (!SMOKE) {
+    if (!SMOKE && !OFFLINE_TEST) {
       win.show();
       win.focus();
     }
@@ -1044,9 +1077,9 @@ function setupContentSession() {
     ses.setSpellCheckerEnabled(false);
   } catch (_) {}
 
+  // Standard keyboard paste works without granting sites background clipboard reads.
   const allowed = new Set([
     'fullscreen',
-    'clipboard-read',
     'clipboard-sanitized-write',
     'mediaKeySystem',
   ]);
@@ -1131,7 +1164,7 @@ function installAdblock(ses) {
 
 function ensureView() {
   if (!win || win.isDestroyed()) return;
-  if (view && !view.webContents.isDestroyed()) return;
+  if (view && !view.webContents.isDestroyed()) return view;
 
   view = new WebContentsView({
     webPreferences: {
@@ -1152,6 +1185,7 @@ function ensureView() {
   } catch (_) {}
   layoutViews();
   setupContentHandlers();
+  return view;
 }
 
 function setupContentHandlers() {
@@ -1184,15 +1218,39 @@ function setupContentHandlers() {
     }
   });
 
+  // Chromium finishes loading its own error document after did-fail-load.
+  // Only a successful main-frame navigation makes a page reusable.
+  let pageCommitted = false;
+  function resetFailedLoad() {
+    pageCommitted = false;
+    youtubeLoaded = false;
+    youtubeLoading = false;
+    if (mode === 'youtube') {
+      goHome();
+      notify("Couldn't open YouTube. Check the connection and click the card again.");
+    } else {
+      broadcast();
+    }
+  }
+
   wc.on('did-start-loading', broadcast);
-  wc.on('did-stop-loading', broadcast);
-  wc.on('did-navigate', broadcast);
+  wc.on('did-stop-loading', () => {
+    // A stopped request can end without either a finish or a failure event.
+    if (youtubeLoading && !wc.isLoadingMainFrame()) resetFailedLoad();
+    else broadcast();
+  });
+  wc.on('did-navigate', (_event, _url, status) => {
+    // A server error can commit a regular HTML document on the first visit.
+    if (youtubeLoading && status >= 500) return resetFailedLoad();
+    pageCommitted = true;
+    broadcast();
+  });
   wc.on('did-navigate-in-page', broadcast);
   wc.on('did-navigate', sendNavState);
   wc.on('did-navigate-in-page', sendNavState);
 
   wc.on('did-finish-load', () => {
-    if (!view || view.webContents !== wc) return;
+    if (!view || view.webContents !== wc || !pageCommitted) return;
     youtubeLoaded = true;
     youtubeLoading = false;
     try {
@@ -1219,19 +1277,7 @@ function setupContentHandlers() {
   wc.on('did-fail-load', (_event, code, description, failedUrl, isMainFrame) => {
     if (!isMainFrame || code === -3) return;
     console.warn(`[airframe] failed to load ${failedUrl}: ${description} (${code})`);
-    youtubeLoading = false;
-    if (mode === 'youtube' && !youtubeLoaded) {
-      mode = 'home';
-      try {
-        view.setVisible(false);
-      } catch (_) {}
-      sendUi('airframe:mode', 'home');
-      sendUi('airframe:loading', { loading: false });
-      notify("Couldn't open YouTube. Check the connection and click the card again.");
-    } else if (mode === 'youtube') {
-      notify("Couldn't load that page. Press Alt+R to try again.");
-    }
-    broadcast();
+    resetFailedLoad();
   });
 
   wc.on('before-input-event', (event, input) => {
@@ -1247,6 +1293,7 @@ function setupContentHandlers() {
 
   wc.on('render-process-gone', (_event, details) => {
     console.warn('[airframe] YouTube renderer went away:', details.reason);
+    pageCommitted = false;
     youtubeLoaded = false;
     youtubeLoading = false;
     if (mode === 'youtube') {
@@ -1302,7 +1349,6 @@ function handleHotkeyLine(rawLine) {
 
   if (line.startsWith('READY')) {
     hotkeyHelperReady = true;
-    helperRestarts = 0;
     console.log(`[airframe] Win32 hotkeys ready (${line})`);
     if (mouseIgnored) sendPassThroughState(true);
     notifyHotkeyIssues();
@@ -1310,6 +1356,7 @@ function handleHotkeyLine(rawLine) {
   }
   if (line.startsWith('OK ')) return;
   if (line.startsWith('WARN ')) {
+    if (line.startsWith('WARN HOTKEY ')) registrationWarnings += 1;
     logLine(`helper ${line}`);
     console.warn('[airframe] hotkey helper:', line.slice(5));
     return;
@@ -1321,11 +1368,11 @@ function handleHotkeyLine(rawLine) {
     return;
   }
   if (line.startsWith('TARGET ')) {
-    logLine(`helper ${line}`);
-    const titleMatch = /(?:^|\s)title=(.*)$/.exec(line);
-    const title = titleMatch ? titleMatch[1].trim() : '';
-    if (settings.ghost) {
-      notify(`Click-through — ${title || 'ready'}`);
+    // A foreground title can include private document names. Keep it out of
+    // the log and the page DOM, where third-party scripts could read it.
+    if (settings.ghost && mode === 'home') {
+      const title = /(?:^|\s)title=(.*)$/.exec(line)?.[1].trim();
+      sendUi('airframe:toast', `Click-through — ${title || 'ready'}`);
     }
     return;
   }
@@ -1413,9 +1460,17 @@ function startHotkeyHelper() {
 
   hotkeyHelper = child;
   hotkeyHelperReady = false;
+  registrationWarnings = 0;
   console.log('[airframe] hotkey helper started');
 
-  readline.createInterface({ input: child.stdout }).on('line', handleHotkeyLine);
+  // An async write to a helper that just exited can emit EPIPE after write()
+  // returns. The exit handler below handles the actual restart.
+  child.stdin.on('error', (err) => {
+    if (!quitting && child === hotkeyHelper) console.warn('[airframe] helper input:', err.message);
+  });
+  readline.createInterface({ input: child.stdout }).on('line', (line) => {
+    if (child === hotkeyHelper) handleHotkeyLine(line);
+  });
 
   child.stderr.on('data', (data) => {
     const text = String(data || '').trim();
@@ -1431,6 +1486,12 @@ function startHotkeyHelper() {
     registerFallbackShortcuts();
   });
 
+  // A helper that prints READY and immediately crashes must still count
+  // against the restart limit.
+  const stableTimer = setTimeout(() => {
+    if (hotkeyHelper === child && hotkeyHelperReady) helperRestarts = 0;
+  }, 30000);
+  child.on('close', () => clearTimeout(stableTimer));
   child.on('exit', (code, signal) => {
     if (hotkeyHelper === child) hotkeyHelper = null;
     hotkeyHelperReady = false;
@@ -1602,35 +1663,35 @@ function runGhostPlaybackTest(wc, finish) {
 // Touchpad swipe: open a video, swipe right (back), expect the previous page.
 function runSwipeTest(wc, finish) {
   const homeUrl = wc.getURL();
-  setTimeout(() => finish(4, 'TIMEOUT in swipe test'), 30000);
-  const swipeBurst = (sign) => {
-    for (let i = 0; i < 10; i += 1) {
-      setTimeout(() => {
-        try {
-          wc.sendInputEvent({ type: 'mouseWheel', x: 400, y: 300, deltaX: sign * 40, deltaY: 0 });
-        } catch (_) {}
-      }, i * 16);
-    }
-  };
+  setTimeout(() => finish(4, 'Swipe did not go back: ' + wc.getURL()), 30000);
   wc.once('did-finish-load', () => {
     console.log('[smoke] swipe test on', wc.getURL());
-    setTimeout(() => {
-      swipeBurst(1);
-      setTimeout(() => {
-        if (wc.getURL() === homeUrl) return finish(0, 'OK (swipe went back)');
-        swipeBurst(-1); // other sign, in case the input mapping is reversed
-        setTimeout(() => {
-          const url = wc.getURL();
-          if (url === homeUrl) finish(0, 'OK (swipe went back, reversed sign)');
-          else finish(4, `swipe did not go back: ${url}`);
-        }, 2500);
-      }, 2500);
-    }, 1500);
+    if (wc.getURL() === homeUrl || !wc.navigationHistory.canGoBack()) {
+      return finish(4, 'No video history entry to swipe back from');
+    }
+    const checkHistory = () => {
+      if (wc.getURL() === homeUrl) finish(0, 'OK (swipe went back)');
+    };
+    wc.on('did-navigate', checkHistory);
+    wc.on('did-navigate-in-page', checkHistory);
+    // A hidden window receives no native input. Dispatch the corresponding
+    // wheel events to the page so the preload and history IPC still run.
+    if (!wc.isFocused()) {
+      wc.executeJavaScript(`
+        for (let i = 0; i < 8; i++) {
+          document.body.dispatchEvent(new WheelEvent('wheel', { deltaX: -40, bubbles: true }));
+        }
+      `).catch((err) => finish(4, 'Swipe dispatch failed: ' + err.message));
+      return;
+    }
+    for (let i = 0; i < 8; i += 1) {
+      wc.sendInputEvent({ type: 'mouseWheel', x: 400, y: 300, deltaX: 40, deltaY: 0 });
+    }
   });
   wc.loadURL('https://www.youtube.com/watch?v=aqz-KE-bpKQ').catch(() => {});
 }
 
-function runSmoke() {
+async function runSmoke() {
   if ((!SMOKE && !GHOST_SMOKE && !SWIPE_SMOKE) || smokeStarted) return;
   smokeStarted = true;
 
@@ -1655,18 +1716,16 @@ function runSmoke() {
       : fallbackRegistered
         ? 'electron-fallback'
         : 'not-ready';
-    console.log(
-      `[smoke] hotkeys=${hotkeyMode}` +
-        (shortcutIssues.length ? ' issues:' + shortcutIssues.join(',') : ' all-registered')
-    );
+    console.log(`[smoke] hotkeys=${hotkeyMode} registration-warnings=${registrationWarnings}` +
+      (shortcutIssues.length ? ' issues:' + shortcutIssues.join(',') : ''));
     stopHotkeyHelper();
     setTimeout(() => app.exit(code), 350);
   };
 
-  setTimeout(() => finish(2, 'TIMEOUT waiting for the launcher / YouTube'), 45000);
+  const initialTimeout = setTimeout(() => finish(2, 'TIMEOUT waiting for the launcher / YouTube'), 45000);
 
-  win.webContents
-    .executeJavaScript(
+  try {
+    const probe = await win.webContents.executeJavaScript(
       `({
         brand: document.querySelector('.brand-name')?.textContent || '',
         version: document.getElementById('app-version')?.textContent || '',
@@ -1675,9 +1734,14 @@ function runSmoke() {
         grip: getComputedStyle(document.querySelector('.grip')).height,
         bodyBg: getComputedStyle(document.body).backgroundColor
       })`
-    )
-    .then((probe) => console.log('[smoke] launcher probe:', JSON.stringify(probe)))
-    .catch((err) => console.warn('[smoke] launcher probe failed:', err.message));
+    );
+    console.log('[smoke] launcher probe:', JSON.stringify(probe));
+    if (!probe.card || probe.brand !== APP_NAME || probe.grip !== TOP_GRIP + 'px') {
+      return finish(2, 'Launcher controls missing');
+    }
+  } catch (err) {
+    return finish(2, 'Launcher probe failed: ' + err.message);
+  }
 
   openYouTube();
   if (!view || view.webContents.isDestroyed()) {
@@ -1686,19 +1750,29 @@ function runSmoke() {
   }
 
   const wc = view.webContents;
-  const onLoaded = () => {
+  const onLoaded = async () => {
+    if (finished) return;
+    if (!youtubeLoaded) return finish(2, 'YouTube did not load successfully');
     console.log('[smoke] YouTube finished loading:', wc.getURL());
-    wc.executeJavaScript(
-      `({
-        ytClean: !!document.getElementById('airframe-clean'),
-        ua: navigator.userAgent,
-        brands: navigator.userAgentData ? navigator.userAgentData.brands : null,
-        ytd: !!document.querySelector('ytd-app'),
-        toastCss: !!document.getElementById('airframe-toast-css')
-      })`
-    )
-      .then((probe) => console.log('[smoke] content probe:', JSON.stringify(probe)))
-      .catch((err) => console.warn('[smoke] content probe failed:', err.message));
+    try {
+      const probe = await wc.executeJavaScript(
+        `({
+          ytClean: !!document.getElementById('airframe-clean'),
+          ua: navigator.userAgent,
+          brands: navigator.userAgentData ? navigator.userAgentData.brands : null,
+          ytd: !!document.querySelector('ytd-app'),
+          toastCss: !!document.getElementById('airframe-toast-css')
+        })`
+      );
+      console.log('[smoke] content probe:', JSON.stringify(probe));
+      if (!probe.ytd || !probe.ytClean || !probe.toastCss) {
+        return finish(2, 'YouTube page or content preload missing');
+      }
+    } catch (err) {
+      return finish(2, 'Content probe failed: ' + err.message);
+    }
+    if (!hotkeyHelperReady) return finish(2, 'Win32 helper did not start');
+    clearTimeout(initialTimeout);
 
     if (GHOST_SMOKE) {
       runGhostPlaybackTest(wc, finish);
@@ -1714,7 +1788,7 @@ function runSmoke() {
 
   if (wc.isLoadingMainFrame() || !youtubeLoaded) {
     wc.once('did-finish-load', onLoaded);
-    wc.once('did-fail-load', (_e, code, description, _url, isMainFrame) => {
+    wc.on('did-fail-load', (_e, code, description, _url, isMainFrame) => {
       if (isMainFrame && code !== -3) finish(2, `YouTube failed: ${description} (${code})`);
     });
   } else {
@@ -1733,24 +1807,15 @@ function start() {
   setupContentSession();
   createWindow();
   registerIpc();
-  startHotkeyHelper();
+  if (!OFFLINE_TEST) startHotkeyHelper();
 }
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
-  app.quit();
+  if (CHECKING) app.exit(1);
+  else app.quit();
 } else {
-  app.on('second-instance', () => {
-    if (!win || win.isDestroyed()) return;
-    if (win.isMinimized()) win.restore();
-    // Click-through must never steal focus from the app being used.
-    if (settings.ghost) {
-      win.showInactive();
-    } else {
-      win.show();
-      win.focus();
-    }
-  });
+  app.on('second-instance', restoreWindow);
 
   app.on('window-all-closed', () => {
     if (!SMOKE) app.quit();
@@ -1793,12 +1858,7 @@ if (!gotLock) {
     clearTimeout(saveTimer);
   });
 
-  app.on('activate', () => {
-    if (win && !win.isDestroyed()) {
-      win.show();
-      win.focus();
-    }
-  });
+  app.on('activate', restoreWindow);
 
   app.whenReady().then(start).catch((err) => {
     console.error('[airframe] startup failed:', err);

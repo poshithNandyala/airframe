@@ -173,7 +173,7 @@ internal static class AltHotkeys
     [DllImport("user32.dll")]
     private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
 
     [DllImport("user32.dll")]
@@ -290,7 +290,6 @@ internal static class AltHotkeys
             if (hookId == IntPtr.Zero)
             {
                 Write("FAILED HOOK " + Marshal.GetLastWin32Error());
-                Write("READY hook");
                 Output.CompleteAdding();
                 return 1;
             }
@@ -322,7 +321,6 @@ internal static class AltHotkeys
         catch (Exception ex)
         {
             Write("FAILED HOOK " + ex.Message);
-            Write("READY hook");
             Output.CompleteAdding();
             return 1;
         }

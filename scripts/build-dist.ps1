@@ -23,6 +23,7 @@ $args = @(
   '--asar',
   "--app-version=$appVersion",
   '--extra-resource=helper/AltHotkeys.exe',
+  '--ignore=^/dist-installer',
   '--ignore=^/docs',
   '--ignore=^/helper',
   '--ignore=^/scripts'

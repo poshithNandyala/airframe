@@ -166,7 +166,7 @@ const { ipcRenderer, webFrame } = require('electron');
 
   const SWIPE_TRIGGER = 150; // px of horizontal travel to commit
   const SWIPE_IDLE_MS = 140; // no wheel events for this long = gesture over
-  const swipe = { active: false, locked: false, acc: 0, peak: 0, timer: 0 };
+  const swipe = { active: false, locked: false, acc: 0, timer: 0 };
   let swipeEl = null;
 
   function ensureSwipeStyle() {
@@ -282,7 +282,6 @@ const { ipcRenderer, webFrame } = require('electron');
     swipe.active = false;
     swipe.locked = false;
     swipe.acc = 0;
-    swipe.peak = 0;
   }
 
   // True when an element under the pointer can still scroll sideways in this
@@ -316,16 +315,10 @@ const { ipcRenderer, webFrame } = require('electron');
       }
       if (swipe.locked) return;
 
+      // A small delta can also be the start of a reversal. Wait for the
+      // gesture to end before committing, so the user can still cancel.
       swipe.acc += dx;
-      swipe.peak = Math.max(swipe.peak, Math.abs(dx));
       drawSwipe();
-
-      // Fingers lifted (deltas fading) past the threshold: go now rather than
-      // waiting for the touchpad's momentum to finish.
-      if (Math.abs(swipe.acc) >= SWIPE_TRIGGER && Math.abs(dx) < swipe.peak * 0.3) {
-        fireSwipe();
-        swipe.locked = true;
-      }
     },
     { passive: true, capture: true }
   );
